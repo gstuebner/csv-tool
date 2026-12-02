@@ -37,6 +37,7 @@ namespace CsvTool.Tui
             
             Console.BackgroundColor = ConsoleColor.White;
             Console.ForegroundColor = ConsoleColor.Black;
+            headerText = TextSanitizer.Sanitize(headerText);
             if (headerText.Length > width) headerText = headerText.Substring(0, width);
             Console.Write(headerText.PadRight(width));
             Console.ResetColor();
@@ -58,6 +59,7 @@ namespace CsvTool.Tui
                 helpText = " " + statusMessage;
             }
 
+            helpText = TextSanitizer.Sanitize(helpText);
             Console.BackgroundColor = ConsoleColor.White;
             Console.ForegroundColor = ConsoleColor.Black;
             
@@ -223,8 +225,10 @@ namespace CsvTool.Tui
         /// <summary>Line breaks inside a cell would break the grid layout, so show them as spaces.</summary>
         private static string Flatten(string cell)
         {
-            if (cell.IndexOfAny(new[] { '\n', '\r', '\t' }) < 0) return cell;
-            return cell.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ');
+            if (cell.IndexOfAny(new[] { '\n', '\r', '\t' }) >= 0)
+                cell = cell.Replace('\r', ' ').Replace('\n', ' ').Replace('\t', ' ');
+            // Always sanitize: cells are untrusted and may contain terminal escape sequences.
+            return TextSanitizer.Sanitize(cell);
         }
 
         private static string FormatBytes(long bytes)

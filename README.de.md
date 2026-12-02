@@ -88,6 +88,13 @@ csv *.csv
 | `E` | In Excel öffnen |
 | `Q` / `ESC` | Beenden |
 
+## Exit-Codes
+
+- `0`: Erfolg (auch bei `--help` und beim Aufruf ohne Argumente; Warnungen ändern den Code nicht)
+- `1`: jeder Fehler, z. B. keine Datei gefunden, Dateityp nicht unterstützt, Datei fehlt oder ist nicht lesbar, Fehler beim Speichern oder in der interaktiven Ansicht, oder mindestens ein Fehler bei `-i` (auch eine fehlende Datei)
+
+Text aus Dateien (Zellen, Dateinamen, Blattnamen, Suchbegriffe, Fehlermeldungen) wird angezeigt, wobei Steuerzeichen (z. B. ESC), Zeilen- und Absatztrenner sowie Bidi-Steuerzeichen durch U+FFFD ersetzt werden. Exporte (`-o`) und die Suche verwenden die Originaldaten.
+
 ## Lizenz
 
 Dieses Projekt ist unter der MIT-Lizenz lizenziert — siehe [LICENSE](LICENSE).
