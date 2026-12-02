@@ -88,6 +88,13 @@ csv *.csv
 | `E` | Open in Excel |
 | `Q` / `ESC` | Quit |
 
+## Exit codes
+
+- `0`: success (also for `--help` and for a call without arguments; warnings do not change the code)
+- `1`: any error, e.g. no file found, unsupported file type, missing or unreadable file, error while saving or in the interactive view, or at least one error with `-i` (a missing file counts as well)
+
+Text taken from files (cells, file names, sheet names, search terms, error messages) is shown with control characters (such as ESC), line/paragraph separators and bidi controls replaced by U+FFFD. Exports (`-o`) and the search use the original data.
+
 ## License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.

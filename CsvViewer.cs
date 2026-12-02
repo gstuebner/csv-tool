@@ -21,6 +21,21 @@ namespace CsvTool
 
         public void Run(string path, string? initialSearch = null, int? initialTab = null, List<int>? selectedCols = null, List<int>? selectedLines = null)
         {
+            try
+            {
+                RunCore(path, initialSearch, initialTab, selectedCols, selectedLines);
+            }
+            catch
+            {
+                // Leave the terminal usable before the caller reports the error.
+                try { Console.ResetColor(); } catch { }
+                try { Console.CursorVisible = true; } catch { }
+                throw;
+            }
+        }
+
+        private void RunCore(string path, string? initialSearch, int? initialTab, List<int>? selectedCols, List<int>? selectedLines)
+        {
             Console.Clear();
             LoadFile(path);
             

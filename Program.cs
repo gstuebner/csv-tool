@@ -8,12 +8,13 @@ namespace CsvTool
 {
     class Program
     {
-        static void Main(string[] args)
+        /// <summary>Exit code: 0 on success, 1 on any error. Help and no arguments return 0.</summary>
+        static int Main(string[] args)
         {
             if (args.Length == 0)
             {
                 PrintUsage();
-                return;
+                return 0;
             }
 
             bool infoMode = false;
@@ -40,18 +41,18 @@ namespace CsvTool
                 else if (arg.StartsWith("-c") && arg.Length > 2) { columnSelection = arg.Substring(2); }
                 else if (arg == "-l" || arg == "--lines" || arg == "--rows") { if (i + 1 < args.Length) lineSelection = args[++i]; }
                 else if (arg.StartsWith("-l") && arg.Length > 2) { lineSelection = arg.Substring(2); }
-                else if (arg == "-h" || arg == "--help" || arg == "-?") { PrintUsage(); return; }
+                else if (arg == "-h" || arg == "--help" || arg == "-?") { PrintUsage(); return 0; }
                 else filePatterns.Add(arg);
             }
 
             var resolvedFiles = ResolveFiles(filePatterns);
-            if (resolvedFiles.Count == 0) { Console.WriteLine("Error: No files found."); return; }
+            if (resolvedFiles.Count == 0) { Console.WriteLine("Error: No files found."); return 1; }
 
             if (!string.IsNullOrEmpty(outputFile))
             {
-                if (resolvedFiles.Count != 1) { Console.WriteLine("Error: When using '-o', exactly one input file must be specified."); return; }
+                if (resolvedFiles.Count != 1) { Console.WriteLine("Error: When using '-o', exactly one input file must be specified."); return 1; }
                 string filePath = resolvedFiles[0];
-                if (!ValidateFile(filePath)) return;
+                if (!ValidateFile(filePath)) return 1;
                 if (showColumnNumbers || showLineNumbers) Console.WriteLine("Note: '-n' only affects the interactive view and is ignored with '-o'.");
 
                 try
@@ -78,20 +79,20 @@ namespace CsvTool
                     if (extension == ".xlsx") viewer.SaveAsExcel(outputFile);
                     else if (extension == ".ods") viewer.SaveAsOds(outputFile);
                     else viewer.SaveAsCsv(outputFile);
-                    Console.WriteLine($"Successfully saved to '{outputFile}'.");
+                    Console.WriteLine($"Successfully saved to '{S(outputFile)}'.");
                 }
-                catch (Exception ex) { Console.WriteLine($"Error saving file: {ex.Message}"); }
-                return;
+                catch (Exception ex) { Console.WriteLine($"Error saving file: {S(ex.Message)}"); return 1; }
+                return 0;
             }
 
             bool hasWildcards = filePatterns.Any(p => p.Contains('*') || p.Contains('?'));
             if (hasWildcards || resolvedFiles.Count > 1) infoMode = true;
 
-            if (infoMode) PrintFileInfoTable(resolvedFiles);
+            if (infoMode) return PrintFileInfoTable(resolvedFiles) ? 0 : 1;
             else
             {
                 string filePath = resolvedFiles[0];
-                if (!ValidateFile(filePath)) return;
+                if (!ValidateFile(filePath)) return 1;
                 try
                 {
                     var viewer = new CsvViewer();
@@ -121,12 +122,20 @@ namespace CsvTool
                 }
                 catch (Exception ex)
                 {
-                    Console.Clear();
+                    // Restore the terminal; none of this may raise a new error (e.g. redirected output).
+                    try { Console.ResetColor(); } catch { }
+                    try { Console.CursorVisible = true; } catch { }
+                    try { if (!Console.IsOutputRedirected) Console.Clear(); } catch { }
                     Console.WriteLine("An error occurred:");
-                    Console.WriteLine(ex.Message);
+                    Console.WriteLine(S(ex.Message));
+                    return 1;
                 }
             }
+            return 0;
         }
+
+        /// <summary>Masks control characters in untrusted text before it reaches the terminal.</summary>
+        static string S(string? text) => TextSanitizer.Sanitize(text);
 
         static void PrintUsage()
         {
@@ -229,35 +238,37 @@ namespace CsvTool
         static bool ValidateFile(string filePath)
         {
             string ext = Path.GetExtension(filePath).ToLowerInvariant();
-            if (ext != ".csv" && ext != ".txt" && ext != ".xls" && ext != ".xlsx" && ext != ".ods") { Console.WriteLine($"Error: {ext} not supported."); return false; }
-            if (!File.Exists(filePath)) { Console.WriteLine($"Error: {filePath} not found."); return false; }
+            if (ext != ".csv" && ext != ".txt" && ext != ".xls" && ext != ".xlsx" && ext != ".ods") { Console.WriteLine($"Error: {S(ext)} not supported."); return false; }
+            if (!File.Exists(filePath)) { Console.WriteLine($"Error: {S(filePath)} not found."); return false; }
             return true;
         }
 
-        static void PrintFileInfoTable(List<string> files)
+        static bool PrintFileInfoTable(List<string> files)
         {
+            bool ok = true;
             string fmt = "{0,-30} | {1,10} | {2,-19} | {3,-12} | {4,-15} | {5,-9}";
             Console.WriteLine(fmt, "Filename", "Size", "Date", "Dimension", "Encoding", "Separator");
             Console.WriteLine(new string('-', 110));
             foreach (var file in files)
             {
-                if (!File.Exists(file)) continue;
+                if (!ValidateFile(file)) { ok = false; continue; }
                 try
                 {
                     var viewer = new CsvViewer();
                     viewer.LoadFile(file);
                     var data = viewer.Data;
-                    string name = Path.GetFileName(file);
+                    string name = S(Path.GetFileName(file));
                     if (name.Length > 30) name = name.Substring(0, 27) + "...";
                     string sizeStr = FormatBytes(data.FileSize);
                     string dateStr = data.LastWriteTime.ToString("g");
                     string dimStr = $"{data.TotalRows}x{data.TotalCols}";
-                    string encName = data.Encoding?.EncodingName ?? "N/A";
-                    string sepStr = data.Delimiter != '\0' ? $"'{data.Delimiter}'" : "N/A";
+                    string encName = S(data.Encoding?.EncodingName ?? "N/A");
+                    string sepStr = data.Delimiter != '\0' ? S($"'{data.Delimiter}'") : "N/A";
                     Console.WriteLine(fmt, name, sizeStr, dateStr, dimStr, encName, sepStr);
                 }
-                catch (Exception ex) { Console.WriteLine($"Error reading {Path.GetFileName(file)}: {ex.Message}"); }
+                catch (Exception ex) { Console.WriteLine($"Error reading {S(Path.GetFileName(file))}: {S(ex.Message)}"); ok = false; }
             }
+            return ok;
         }
 
         static string FormatBytes(long bytes)
